@@ -982,8 +982,7 @@ namespace SWLOR.Game.Server.Service
 
                 var ticks = Math.Max(1, (int)Math.Ceiling(durationSeconds / Math.Max(1f, statusEffect.Frequency)));
                 statusEffect.ExtendDurationTicks(ticks);
-                RemoveNativeStatusEffect(creature, statusEffect.Id);
-                ApplyTrackedNWNEffect(creature, statusEffect, statusEffect.DurationTicks, statusEffect.DurationTicks < 0);
+                ReapplyTrackedNativeEffect(creature, statusEffect);
                 extended = true;
             }
 
@@ -1037,8 +1036,7 @@ namespace SWLOR.Game.Server.Service
                 }
 
                 statusEffect.SetDurationTicks(Math.Max(statusEffect.DurationTicks, ticks));
-                RemoveNativeStatusEffect(creature, statusEffect.Id);
-                ApplyTrackedNWNEffect(creature, statusEffect, statusEffect.DurationTicks, statusEffect.DurationTicks < 0);
+                ReapplyTrackedNativeEffect(creature, statusEffect);
                 refreshed = true;
             }
 
@@ -1568,6 +1566,36 @@ namespace SWLOR.Game.Server.Service
             _suppressedStatusEffectRemovalIds.Add(statusEffectId);
             RemoveEffectByTag(creature, statusEffectId);
             _suppressedStatusEffectRemovalIds.Remove(statusEffectId);
+        }
+
+        /// <summary>
+        /// Rebuilds the native NWN effect for a still-active tracked status effect (used when its
+        /// duration changes). The suppression window must cover BOTH the removal and the re-apply:
+        /// the re-applied native effect can fire its OnRemoved run-script for the same tag while it
+        /// is being rebuilt, and if that fired outside the window <see cref="OnRemoveNWNStatusEffect"/>
+        /// would delete the tracked C# effect (cleansing it and resetting stacks). Expired or
+        /// zero-duration effects are left untouched so a rebuild never resurrects or instantly drops them.
+        /// </summary>
+        private static void ReapplyTrackedNativeEffect(uint creature, IStatusEffect statusEffect)
+        {
+            if (statusEffect.IsFlaggedForRemoval)
+                return;
+
+            var durationTicks = statusEffect.DurationTicks;
+            var isPermanent = durationTicks < 0;
+            if (!isPermanent && durationTicks <= 0)
+                return;
+
+            _suppressedStatusEffectRemovalIds.Add(statusEffect.Id);
+            try
+            {
+                RemoveEffectByTag(creature, statusEffect.Id);
+                ApplyTrackedNWNEffect(creature, statusEffect, durationTicks, isPermanent);
+            }
+            finally
+            {
+                _suppressedStatusEffectRemovalIds.Remove(statusEffect.Id);
+            }
         }
 
         public static void RemoveStatusEffect<T>(uint creature)

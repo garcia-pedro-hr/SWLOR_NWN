@@ -57,33 +57,26 @@ namespace SWLOR.Game.Server.Feature.AbilityDefinition.Vibroblade
             Location targetLocation,
             int physicalDefensePercent)
         {
-            var totalDamage = Ability.ApplyCombatImpact(
-                activator,
-                target,
-                targetLocation,
-                SkillType.Vibroblade,
-                0,
-                0,
-                null,
-                false);
-
-            if (totalDamage <= 0)
-                return;
-
+            // For a queued weapon ability the triggering auto-attack's own weapon damage is
+            // suppressed (see GetDamageRoll.ProcessDamage), so this combat impact is the only
+            // damage the swing deals. Fold the Physical Defense bonus into the base damage: a
+            // zero base makes CalculateCombatImpactDamage short-circuit to 0 (dealing nothing),
+            // whereas a positive base resolves weapon DMG plus the bonus in a single instance.
             var physicalDefense = Stat.GetDefense(
                 activator,
                 CombatDamageType.Physical,
                 AbilityType.Vitality);
             var bonusDamage = (int)Math.Ceiling(physicalDefense * (physicalDefensePercent / 100f));
-            if (bonusDamage <= 0)
-                return;
 
-            Combat.ApplyTriggeredDamage(
+            Ability.ApplyCombatImpact(
                 activator,
                 target,
+                targetLocation,
+                SkillType.Vibroblade,
                 bonusDamage,
-                CombatDamageType.Physical,
-                SkillType.Vibroblade);
+                0,
+                null,
+                false);
         }
     }
 }

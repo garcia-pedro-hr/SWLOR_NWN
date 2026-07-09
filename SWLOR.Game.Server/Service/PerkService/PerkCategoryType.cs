@@ -77,7 +77,7 @@ namespace SWLOR.Game.Server.Service.PerkService
         [PerkCategory("Vibroknife - Shadow", true)]
         VibroknifeShadow = 27,
 
-        [PerkCategory("Vibroknife - Saboteur", true)]
+        [PerkCategory("Vibroknife - Cutthroat", true)]
         VibroknifeSaboteur = 28,
 
         [PerkCategory("Lightsaber - Severance", true)]
